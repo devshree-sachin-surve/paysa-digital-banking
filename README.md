@@ -14,8 +14,11 @@
 ## Demo Screenshots
 
 <p align="center">
-  <img src="docs/paysa-demo-1.png" alt="Paysa Home Dashboard" width="49%">
-  <img src="docs/paysa-demo-2.png" alt="Paysa Bills and Recharges" width="49%">
+  <img src="docs/paysa_1.png" alt="Paysa Home Dashboard" width="49%">
+</p>
+
+<p align="center">
+  <img src="docs/paysa_2.png" alt="Paysa Bills and Recharges" width="49%">
 </p>
 
 ## Key Features
