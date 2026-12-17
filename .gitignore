@@ -1,8 +1,15 @@
+# Python
 __pycache__/
 *.py[cod]
+*$py.class
 .venv/
 venv/
-.env
+env/
+
+# IDEs
+.idea/
+.vscode/
+
+# Local demo data
 banking_data.json
-.DS_Store
-Thumbs.db
+.env

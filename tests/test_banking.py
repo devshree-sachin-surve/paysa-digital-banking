@@ -1,53 +1,71 @@
-"""Basic automated tests for the banking logic."""
+"""Automated unit tests for the banking & Paysa-style wallet simulator."""
 
-import tempfile  # Import temporary-folder support for isolated test data.
-import unittest  # Import Python's built-in testing framework.
-from pathlib import Path  # Import Path to work with file paths.
-import banking_core  # Import the banking logic module.
-from banking_core import Bank, BankingError  # Import the bank class and expected error type.
+import tempfile
+import unittest
+from pathlib import Path
 
-
-class BankingTests(unittest.TestCase):  # Group related banking tests together.
-    def setUp(self):  # Run before each test.
-        self.temp_dir = tempfile.TemporaryDirectory()  # Create a temporary folder for test data.
-        self.original_file = banking_core.DATA_FILE  # Remember the normal data file location.
-        banking_core.DATA_FILE = Path(self.temp_dir.name) / "test_banking_data.json"  # Redirect tests to a temporary JSON file.
-        self.bank = Bank()  # Create a fresh bank for this test.
-
-    def tearDown(self):  # Run after each test.
-        banking_core.DATA_FILE = self.original_file  # Restore the normal data file location.
-        self.temp_dir.cleanup()  # Delete the temporary test folder.
-
-    def create_customer(self, phone, name="Test Customer"):  # Create a reusable test customer.
-        return self.bank.create_account(name, phone, f"{phone}@example.com", "1234", "5000")  # Register the test account.
-
-    def test_create_account_and_opening_balance(self):  # Check account registration.
-        account = self.create_customer("9876543210")  # Create a valid customer.
-        self.assertEqual(account["balance"], 5000.0)  # Check the opening balance.
-        self.assertEqual(len(account["account_number"]), 8)  # Check the account number length.
-
-    def test_reject_duplicate_phone(self):  # Check duplicate phone number protection.
-        self.create_customer("9876543210")  # Create the first account.
-        with self.assertRaises(BankingError):  # Expect a banking validation error.
-            self.create_customer("9876543210", "Another Customer")  # Try to reuse the same phone number.
-
-    def test_deposit(self):  # Check deposit behaviour.
-        self.create_customer("9876543210")  # Create a valid account.
-        balance = self.bank.deposit("9876543210", "1000")  # Deposit one thousand rupees.
-        self.assertEqual(balance, 6000.0)  # Check the updated balance.
-
-    def test_withdrawal_keeps_minimum_balance(self):  # Check the minimum balance rule.
-        self.create_customer("9876543210")  # Create a valid account with five thousand rupees.
-        with self.assertRaises(BankingError):  # Expect a banking validation error.
-            self.bank.withdraw("9876543210", "2500")  # This would leave less than the minimum balance.
-
-    def test_transfer_between_accounts(self):  # Check transfer behaviour.
-        self.create_customer("9876543210", "Sender Customer")  # Create the sender account.
-        receiver = self.create_customer("9876543211", "Receiver Customer")  # Create the receiver account.
-        sender_balance = self.bank.transfer("9876543210", receiver["account_number"], "1000")  # Transfer one thousand rupees.
-        self.assertEqual(sender_balance, 4000.0)  # Check the sender's new balance.
-        self.assertEqual(self.bank.get_account("9876543211")["balance"], 6000.0)  # Check the receiver's new balance.
+import banking_core
+from banking_core import Bank, BankingError
 
 
-if __name__ == "__main__":  # Check whether this test file is run directly.
-    unittest.main()  # Run all tests in this file.
+class BankingTests(unittest.TestCase):
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.original_file = banking_core.DATA_FILE
+        banking_core.DATA_FILE = Path(self.temp_dir.name) / "test_banking_data.json"
+        self.bank = Bank(seed_demo=False)
+
+    def tearDown(self):
+        banking_core.DATA_FILE = self.original_file
+        self.temp_dir.cleanup()
+
+    def create_customer(self, phone, name="Test Customer"):
+        return self.bank.create_account(name, phone, f"{phone}@example.com", "1234", "5000")
+
+    def test_demo_accounts_seeded_on_first_run(self):
+        demo_bank = Bank(seed_demo=True)
+        aarav = demo_bank.get_account("9876543210")
+        priya = demo_bank.get_account("9876543211")
+        self.assertEqual(aarav["balance"], 25000.0)
+        self.assertEqual(priya["balance"], 15000.0)
+
+    def test_create_account_and_opening_balance(self):
+        account = self.create_customer("9876543210")
+        self.assertEqual(account["balance"], 5000.0)
+        self.assertEqual(len(account["account_number"]), 8)
+
+    def test_reject_duplicate_phone(self):
+        self.create_customer("9876543210")
+        with self.assertRaises(BankingError):
+            self.create_customer("9876543210", "Another Customer")
+
+    def test_deposit_and_withdraw_rules(self):
+        self.create_customer("9876543210")
+        self.assertEqual(self.bank.deposit("9876543210", "1000"), 6000.0)
+        with self.assertRaises(BankingError):
+            self.bank.withdraw("9876543210", "3500")
+
+    def test_transfer_between_accounts(self):
+        self.create_customer("9876543210", "Sender")
+        receiver = self.create_customer("9876543211", "Receiver")
+        sender_bal = self.bank.transfer("9876543210", receiver["account_number"], "1000")
+        self.assertEqual(sender_bal, 4000.0)
+        self.assertEqual(self.bank.get_account("9876543211")["balance"], 6000.0)
+
+    def test_upi_pay_bill_and_card_freeze(self):
+        self.create_customer("9876543210", "Aarav")
+        self.create_customer("9876543211", "Priya")
+        res = self.bank.pay_by_upi("9876543210", "9876543211@paysa", "500")
+        self.assertEqual(res["balance"], 4500.0)
+        self.assertEqual(self.bank.get_account("9876543211")["balance"], 5500.0)
+
+        bill_res = self.bank.pay_bill_or_recharge("9876543210", "Mobile Recharge", "9876543210", "299")
+        self.assertEqual(bill_res["balance"], 4201.0)
+
+        self.assertTrue(self.bank.toggle_card_freeze("9876543210"))
+        with self.assertRaises(BankingError):
+            self.bank.pay_by_upi("9876543210", "merchant@upi", "100")
+
+
+if __name__ == "__main__":
+    unittest.main()

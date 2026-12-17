@@ -1,2 +1,2 @@
-# No third-party packages are required.
-# Tkinter is included with most standard Python installations.
+customtkinter>=5.2.0
+pytest>=8.0.0
