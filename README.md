@@ -40,7 +40,7 @@ This is an **educational simulator**, not a real banking application. It does no
 ## Run Locally
 
 ```bash
-git clone [https://github.com/devshree-sachin-surve/paysa-digital-banking.git](https://github.com/devshree-sachin-surve/paysa-digital-banking.git)
+git clone https://github.com/devshree-sachin-surve/paysa-digital-banking.git
 cd paysa-digital-banking
 pip install -r requirements.txt
 python app.py
